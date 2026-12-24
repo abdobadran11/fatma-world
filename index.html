@@ -75,7 +75,7 @@ textarea{width:100%;height:58px;margin-top:5px;resize:none;direction:ltr;border:
 <script>
 'use strict';
 // إحصائيات الزوار: اكتب هنا كود موقعك في GoatCounter (الجزء الذي قبل .goatcounter.com) بين علامتي التنصيص.
-const STATS_CODE='';
+const STATS_CODE='fatma-world11';
 let statQueue=[];
 function track(path,title){if(!STATS_CODE)return;const gc=window.goatcounter;if(gc&&gc.count)gc.count({path,title,event:true});else if(statQueue.length<20)statQueue.push([path,title])}
 function initStats(){if(!STATS_CODE)return;const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://'+STATS_CODE+'.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';s.onload=()=>{const q=statQueue;statQueue=[];q.forEach(a=>track(...a))};document.head.appendChild(s)}

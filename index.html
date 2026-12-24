@@ -132,6 +132,18 @@ const isGuest=()=>mode==='online'&&netRole==='guest';
 let ac=null,master=null,musicBus=null,nextNote=0,beat=0;
 function wakeAudio(){if(!sound)return;try{if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=.55;master.connect(ac.destination);musicBus=ac.createGain();musicBus.gain.value=.3;musicBus.connect(master);nextNote=ac.currentTime+.1}if(ac.state!=='running')ac.resume()}catch{}}
 function tone(freq,t,len,type='sine',vol=.2,slide=0,bus=master){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*slide),t+len);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(bus);o.start(t);o.stop(t+len+.03)}
+// جملة البداية. ضع مسار تسجيل صوتي في VOICE_FILE (مثل 'voice.mp3') ليُستخدم بدل صوت الجهاز
+const CHEER='اضحكي، مفيش حاجة مستاهلة',VOICE_FILE='';
+let sayTime=0,voiceClip=null;
+function cheer(){sayTime=5.6;if(!sound)return;
+try{if(VOICE_FILE){voiceClip=voiceClip||new Audio(VOICE_FILE);voiceClip.currentTime=0;voiceClip.play().catch(()=>{})}
+else{const S=window.speechSynthesis;if(!S)return;const list=S.getVoices(),ar=list.filter(v=>/^ar/i.test(v.lang)),v=ar.find(v=>/EG/i.test(v.lang))||ar[0];if(list.length&&!v)return;
+const u=new SpeechSynthesisUtterance(CHEER);u.lang=v?v.lang:'ar-EG';if(v)u.voice=v;u.rate=.92;u.pitch=1.1;S.cancel();S.speak(u)}
+if(ac&&musicBus){const g=musicBus.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(.07,t,.1);g.setTargetAtTime(.3,t+3.6,.5)}}catch{}}
+function hush(){sayTime=0;try{if(voiceClip)voiceClip.pause();if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}}
+function drawCheer(){if(sayTime<=0||sayTime>5||state!=='play'||!players[0])return;const p=players[0],px=(p.rx??p.x)-cam+17,py=(p.ry??p.y)-(players.length===2?42:24);
+ctx.font="700 17px 'Baloo Bhaijaan 2',Tahoma,Arial";const w=((ctx.measureText(CHEER)||{}).width||200)+30,x=clamp(px,w/2+8,Math.max(w/2+8,W-w/2-8)),k=Math.min(1,(5-sayTime)*5,sayTime*3);
+ctx.save();ctx.globalAlpha=Math.max(0,k);const tip=clamp(px,x-w/2+20,x+w/2-20);ctx.fillStyle='#fffaf3';ctx.beginPath();ctx.roundRect(x-w/2,py-46,w,38,19);ctx.fill();poly('#fffaf3',tip-8,py-10,tip+8,py-10,px,py+1);ctx.fillStyle='#5a2348';ctx.textAlign='center';ctx.fillText(CHEER,x,py-21);ctx.restore()}
 let gemChain=0,gemAt=0;
 function sfx(n){if(n==='hurt'||n==='stomp')buzz(n==='hurt'?60:15);if(!ac||!sound||ac.state!=='running')return;const t=ac.currentTime;
 if(n==='jump')tone(330,t,.17,'triangle',.22,1.9);
@@ -157,7 +169,7 @@ const m=melody[beat%32];if(m!==null&&Math.floor(beat/32)%3!==2&&state!=='pause')
 beat++;nextNote+=len}}
 const aidText=()=>aid?'مساعدة القفز: مفعّلة':'مساعدة القفز: مغلقة';
 function flipAid(){aid=!aid;try{localStorage.setItem('fw-aid',aid?'1':'0')}catch{}$('aid').textContent=aidText()}
-function setSound(on){sound=on;try{localStorage.setItem('fw-sound',on?'1':'0')}catch{}if(on)wakeAudio();else if(ac)ac.suspend()}
+function setSound(on){sound=on;try{localStorage.setItem('fw-sound',on?'1':'0')}catch{}if(on)wakeAudio();else{const t=sayTime;hush();sayTime=t;if(ac)ac.suspend()}}
 
 /* ---------- world ---------- */
 function makePlayer(i,x){return {i,x,y:430,w:34,h:48,vx:0,vy:0,ground:false,dir:1,jumpHeld:false,powerHeld:false,inv:0,power:0,cool:0,coy:0,buf:0,squash:0}}
@@ -168,7 +180,7 @@ for(const p of solids.filter(s=>!s.ground))for(let x=p.x+30;x<p.x+p.w-10;x+=51)g
 enemies=l.enemies.map((x,i)=>({x,y:447,w:34,h:31,origin:x,dir:i%2?1:-1,dead:false}));
 gate={x:l.gate,y:0,w:28,h:478,open:count===1,plates:[l.gate-150,l.gate-65]};players=Array.from({length:count},(_,i)=>makePlayer(i,100+i*52));checkpoint=100;particles=[];pulses=[];finished=false}
 function setStage(n,kind,reset=true){level=n;mode=kind;if(reset){life=5;score=0;elapsed=0}buildLevel(n,kind==='solo'?1:2);state='play';$('overlay').hidden=true;$('hud').hidden=false;$('marks').hidden=!isTouch;$('marks').className=kind==='local'?'duo':'';$('prog1').hidden=kind==='solo';clearKeys();updateHUD();wipe=calm?0:1;
-$('title').innerHTML='<small>المرحلة '+(n+1)+'</small>'+theme[n].name;$('title').classList.add('on');titleTime=2.2;$('toast').classList.remove('on');showHint();
+$('title').innerHTML='<small>المرحلة '+(n+1)+'</small>'+theme[n].name;$('title').classList.add('on');titleTime=2.2;$('toast').classList.remove('on');showHint();if(reset)cheer();
 tries[n]++;track('reach-'+(n+1),'وصل إلى المرحلة '+(n+1));if(reset)track('play-'+kind,{solo:'بدأ لعب فردي',local:'بدأ لاعبان معاً',online:'بدأ لعب عبر الإنترنت'}[kind])}
 function showHint(){const who=isGuest()?'الدرع':'الاندفاع';let a,b;
 if(isTouch){if(mode==='local'){a='فاطمة: المس السهم للمشي، وانقر للقفز';b='تميم: المس السهم للمشي، وانقر للقفز'}else{a='المس السهم وثبّت إصبعك للمشي';b='المس هنا للقفز، ومرّر لتفعيل '+who}}
@@ -185,7 +197,7 @@ const clock=()=>{const t=Math.floor(elapsed);return Math.floor(t/60)+':'+String(
 function show(html,deep=true){$('marks').hidden=true;$('panel').innerHTML=html;$('overlay').hidden=false;$('overlay').className=deep?'deep':'';$('hint').classList.add('off');$('title').classList.remove('on');
 const p=$('panel');if(p.style){p.style.animation='none';void p.offsetWidth;p.style.animation=''}if(!isTouch){const b=[...document.querySelectorAll('#panel button:not(:disabled)')][0];if(b)b.focus({preventScroll:true})}}
 const item=(id,text,cls='')=>'<button class="item '+cls+'" id="'+id+'">'+text+'</button>';
-function menu(close=true){if(state==='play'||state==='pause')track('quit-'+(level+1),'خرج من المرحلة '+(level+1));if(close)disconnect();state='menu';mode='solo';level=progress;$('hud').hidden=true;buildLevel(progress,2);clearKeys();
+function menu(close=true){if(state==='play'||state==='pause')track('quit-'+(level+1),'خرج من المرحلة '+(level+1));if(close)disconnect();state='menu';mode='solo';level=progress;$('hud').hidden=true;buildLevel(progress,2);clearKeys();hush();
 show('<h1>عالم فاطمة</h1><p>أربعة عوالم، نجوم كثيرة، ومغامرة أجمل بصحبة تميم.</p><div class="list">'+item('solo','العب بمفردك')+item('coop','لاعبان على جهاز واحد')+item('online','لاعبان عبر الإنترنت')+item('levels','اختيار العالم')+'<div class="row">'+item('snd',sound?'الصوت: مفعّل':'الصوت: مغلق','minor')+item('aid',aidText(),'minor')+item('full','ملء الشاشة','minor')+'</div></div><p class="foot">أفضل نتيجة: '+best+'</p>'+(STATS_CODE?'<p class="note">نجمع إحصائيات عن اللعب ونوع الجهاز وموديله، بدون أسماء</p>':''),false);
 $('solo').onclick=()=>setStage(0,'solo');$('coop').onclick=()=>setStage(0,'local');$('online').onclick=()=>{startLevel=0;onlineMenu()};$('levels').onclick=()=>levelMenu();
 $('snd').onclick=()=>{setSound(!sound);$('snd').textContent=sound?'الصوت: مفعّل':'الصوت: مغلق'};$('aid').onclick=flipAid;$('full').onclick=fullscreen;$('full').hidden=!document.documentElement.requestFullscreen}
@@ -354,14 +366,14 @@ if(players.length===2&&state==='play'){ctx.font='700 13px '+"'Baloo Bhaijaan 2',
 function draw(){const d=layout(),t=theme[level]||theme[0],l=layouts[level]||layouts[0];if(!Number.isFinite(cam))cam=0;const jx=shake>0?(Math.random()-.5)*shake:0,jy=shake>0?(Math.random()-.5)*shake:0;ctx.setTransform(scale*d,0,0,scale*d,jx*d,(-top_*scale+jy)*d);
 backdrop(t);drawGoal(l);for(const s of solids)if(!s.ground)drawPlatform(t,s);for(const s of solids)if(s.ground)drawGround(t,s,l.length);drawGate();
 for(const g of gems){const x=g.x-cam;if(g.taken||x<-25||x>W+25)continue;const y=g.y+Math.sin(tick*.05+g.x*.02)*4,s=.35+.65*Math.abs(Math.cos(tick*.035+g.x*.013));glow(x,y,22,'#fff1a8',.55);star(x,y+1.500,12.500,'#d98532',0,s);star(x,y,11,'#ffdc7a',0,s);star(x,y-1.500,5.500,'#fff6d0',0,s)}
-for(const e of enemies)drawEnemy(t,e);for(const p of players)drawPlayer(p);
+for(const e of enemies)drawEnemy(t,e);for(const p of players)drawPlayer(p);drawCheer();
 for(const p of particles){ctx.globalAlpha=clamp(p.ttl/p.max,0,1)*(p.color==='#ffffff'?.6:1);if(p.star)star(p.x-cam,p.y,p.r*1.700,p.color,p.ttl*.1);else ell(p.x-cam,p.y,p.r,p.r,p.color)}ctx.globalAlpha=1;
 ambient(t);
 for(const q of touches.values()){const x=q.x/scale,y=q.y/scale+top_;glow(x,y,46/scale,'#ffffff',.4)}
 if(flash>0){ctx.fillStyle='rgba(255,70,120,'+(flash*.018).toFixed(3)+')';ctx.fillRect(0,top_,W,VH)}
 if(wipe>0){const p=players[isGuest()?1:0],R=Math.hypot(W,VH)*Math.pow(1-wipe,2);ctx.fillStyle='#1b1236';ctx.beginPath();ctx.rect(-5,top_-5,W+10,VH+10);ctx.arc(p.x-cam+17,p.y+20,Math.max(0,R),0,TAU,true);ctx.fill()}}
 let prev=performance.now(),acc=0;
-function fx(){for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.ttl--}particles=particles.filter(p=>p.ttl>0);flash=Math.max(0,flash-1);shake=shake>.4?shake*.86:0;wipe=Math.max(0,wipe-1/48);
+function fx(){for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.ttl--}particles=particles.filter(p=>p.ttl>0);flash=Math.max(0,flash-1);shake=shake>.4?shake*.86:0;wipe=Math.max(0,wipe-1/48);if(state==='play')sayTime=Math.max(0,sayTime-1/60);
 if(toastTime>0&&(toastTime-=1/60)<=0)$('toast').classList.remove('on');if(titleTime>0&&(titleTime-=1/60)<=0)$('title').classList.remove('on');if(hintTime>0&&state==='play'&&(hintTime-=1/60)<=0)$('hint').classList.add('off')}
 function frame(now){const delta=Math.min(100,now-prev);fpsStats(now-prev);prev=now;acc+=delta;while(acc>=1000/60){step();fx();acc-=1000/60}draw();music();if(isGuest()&&state==='play'&&now-lastSend>33){send({t:'input',input:input(1)});lastSend=now}requestAnimationFrame(frame)}
 

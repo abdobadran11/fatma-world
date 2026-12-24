@@ -55,6 +55,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .world{position:relative;height:clamp(72px,17vh,116px);border-radius:10px;overflow:hidden;text-align:right;padding:10px 14px;display:flex;align-items:flex-end;font-size:18px;font-weight:800;text-shadow:0 1px 5px rgba(var(--night),.95),0 0 2px rgba(var(--night),.9);transition:transform .2s}
 .world svg{position:absolute;inset:0;width:100%;height:100%}.world b{position:relative}.world:not(:disabled):hover{transform:translateY(-3px)}.world:disabled{filter:saturate(.25) brightness(.55);cursor:default}
 .results{display:flex;gap:34px;margin-top:16px}.results div{font-size:15px;color:var(--soft)}.results b{display:block;font-size:32px;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}
+#rate{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px;margin-top:clamp(6px,2.4vh,20px);font-size:17px;color:var(--soft)}#rate button{min-height:44px;font-weight:700;color:var(--gold);text-decoration:underline;text-underline-offset:6px}#rate button:hover{color:var(--ink)}
 label{display:block;margin-top:14px;font-weight:700;font-size:16px}
 textarea{width:100%;height:58px;margin-top:5px;resize:none;direction:ltr;border:0;border-bottom:2px solid rgba(255,255,255,.45);border-radius:8px 8px 0 0;background:rgba(0,0,0,.3);padding:9px 11px;font:13px/1.4 ui-monospace,Consolas,monospace;user-select:text;-webkit-user-select:text}
 #netStatus{min-height:26px;margin-top:8px;color:var(--gold);font-weight:700}
@@ -85,6 +86,7 @@ async function deviceStats(){if(!STATS_CODE||typeof navigator==='undefined')retu
 const n=navigator,mm=q=>!!(window.matchMedia&&window.matchMedia(q).matches),small=Math.min(screen.width,screen.height),touch=mm('(pointer:coarse)');
 const put=(k,v,t)=>{v=String(v??'').replace(/[^\p{L}\p{N}._ -]/gu,'').trim().slice(0,40);if(v)track(k+'-'+v.replace(/ +/g,'-'),t+': '+v)};
 const type=touch?(small<600?'mobile':'tablet'):'desktop';put('device',type,'نوع الجهاز');
+try{const back=localStorage.getItem('fw-seen')||localStorage.getItem('fw-best');put('player',back?'returning':'new','لاعب');localStorage.setItem('fw-seen','1')}catch{}
 let h={};try{if(n.userAgentData)h=await n.userAgentData.getHighEntropyValues(['model','platformVersion'])}catch{}
 const ua=n.userAgent,ios=/iPhone|iPad/.exec(ua),av=/Android ([\d.]+)/.exec(ua),iv=/OS (\d+)[_\d]* like Mac/.exec(ua);
 const um=/Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(ua);put('model',h.model||(ios?ios[0]:um&&um[1]!=='K'?um[1]:''),'موديل الجهاز');
@@ -93,6 +95,13 @@ put('screen',small+'x'+Math.max(screen.width,screen.height),'مقاس الشاش
 put('view',window.innerWidth<window.innerHeight?'portrait':'landscape','وضع الشاشة');put('cpu',n.hardwareConcurrency,'أنوية المعالج');if(n.deviceMemory)put('ram',n.deviceMemory+'GB','الذاكرة التقريبية');
 if(n.connection)put('net',n.connection.type&&n.connection.type!=='unknown'?n.connection.type:n.connection.effectiveType,'نوع الاتصال');
 put('lang',n.language,'لغة الجهاز');put('theme',mm('(prefers-color-scheme:dark)')?'dark':'light','مظهر الجهاز')}
+const tries=[0,0,0,0];
+function hitStats(p,fall){const part=clamp(Math.floor(p.x/layouts[level].length*4)+1,1,4);track('hit-'+(level+1)+'-'+(fall?'fall':'enemy')+'-part'+part,'المرحلة '+(level+1)+'، الربع '+part+': '+(fall?'سقط في حفرة':'أصابه عدو'))}
+function triesStats(){const n=tries[level],b=n<=1?'1':n===2?'2':n<=5?'3-5':'6-plus';track('tries-'+(level+1)+'-'+b,'فاز في المرحلة '+(level+1)+' بعد محاولات: '+b);tries[level]=0}
+let rated=false;try{rated=localStorage.getItem('fw-rated')==='1'}catch{}
+const canRate=()=>!!STATS_CODE&&!rated&&(level===1||level===3);
+function askRating(){const box=$('rate');if(!box)return;const ask=(q,key,opts,next)=>{box.innerHTML='<span>'+q+'</span>'+opts.map(([v,t])=>'<button data-v="'+v+'">'+t+'</button>').join('');box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{track(key+'-'+opts[i][0],q+' '+opts[i][1]);next()})};
+ask('هل أعجبتك اللعبة؟','rate',[['love','جداً'],['ok','لا بأس'],['no','لا']],()=>{rated=true;try{localStorage.setItem('fw-rated','1')}catch{}ask('كيف كانت الصعوبة؟','difficulty',[['easy','سهلة'],['good','مناسبة'],['hard','صعبة']],()=>{box.innerHTML='<span>شكراً لرأيك!</span>'})})}
 let fpsFrames=0,fpsTime=0,fpsSent=false;
 function fpsStats(ms){if(fpsSent||state!=='play'||ms>500)return;fpsFrames++;fpsTime+=ms;if(fpsTime<8000)return;fpsSent=true;const f=fpsFrames*1000/fpsTime,b=f>=75?'over-75':f>=50?'50-75':f>=30?'30-50':'under-30';track('fps-'+b,'سرعة اللعبة (إطار/ثانية): '+b)}
 function initStats(){if(!STATS_CODE)return;const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://'+STATS_CODE+'.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';s.onload=()=>{clearTimeout(statTimer);pumpStats()};document.head.appendChild(s)}
@@ -160,7 +169,7 @@ enemies=l.enemies.map((x,i)=>({x,y:447,w:34,h:31,origin:x,dir:i%2?1:-1,dead:fals
 gate={x:l.gate,y:0,w:28,h:478,open:count===1,plates:[l.gate-150,l.gate-65]};players=Array.from({length:count},(_,i)=>makePlayer(i,100+i*52));checkpoint=100;particles=[];pulses=[];finished=false}
 function setStage(n,kind,reset=true){level=n;mode=kind;if(reset){life=5;score=0;elapsed=0}buildLevel(n,kind==='solo'?1:2);state='play';$('overlay').hidden=true;$('hud').hidden=false;$('marks').hidden=!isTouch;$('marks').className=kind==='local'?'duo':'';$('prog1').hidden=kind==='solo';clearKeys();updateHUD();wipe=calm?0:1;
 $('title').innerHTML='<small>المرحلة '+(n+1)+'</small>'+theme[n].name;$('title').classList.add('on');titleTime=2.2;$('toast').classList.remove('on');showHint();
-track('reach-'+(n+1),'وصل إلى المرحلة '+(n+1));if(reset)track('play-'+kind,{solo:'بدأ لعب فردي',local:'بدأ لاعبان معاً',online:'بدأ لعب عبر الإنترنت'}[kind])}
+tries[n]++;track('reach-'+(n+1),'وصل إلى المرحلة '+(n+1));if(reset)track('play-'+kind,{solo:'بدأ لعب فردي',local:'بدأ لاعبان معاً',online:'بدأ لعب عبر الإنترنت'}[kind])}
 function showHint(){const who=isGuest()?'الدرع':'الاندفاع';let a,b;
 if(isTouch){if(mode==='local'){a='فاطمة: المس السهم للمشي، وانقر للقفز';b='تميم: المس السهم للمشي، وانقر للقفز'}else{a='المس السهم وثبّت إصبعك للمشي';b='المس هنا للقفز، ومرّر لتفعيل '+who}}
 else if(mode==='local'){a='فاطمة: A و D للحركة، W للقفز، F للاندفاع';b='تميم: الأسهم للحركة والقفز، Enter للدرع'}
@@ -191,9 +200,9 @@ else if(state==='pause'){state='play';$('overlay').hidden=true;$('marks').hidden
 $('pause').onclick=()=>{if(mode==='online')leaveOnline();else pause()};
 function leaveOnline(){const stay=()=>{$('overlay').hidden=true;$('marks').hidden=!isTouch};if($('overlay').hidden===false){stay();return}show('<h2>الخروج من اللعب؟</h2><p>اللعبة مستمرة عند اللاعب الآخر، والخروج يقطع الاتصال.</p><div class="list">'+item('stay','أكمل اللعب')+item('exit','خروج')+'</div>',false);$('stay').onclick=stay;$('exit').onclick=()=>menu()}
 function save(){try{localStorage.setItem('fw-unlocked',progress);localStorage.setItem('fw-best',best)}catch{}}
-function outcome(win,fromNet=false){if(finished)return;finished=true;state=win?'win':'lose';clearKeys();sfx(win?'win':'lose');track((win?'win-':'lose-')+(level+1),(win?'فاز في المرحلة ':'خسر في المرحلة ')+(level+1));if(win&&level===3)track('finish-game','أكمل اللعبة كلها');{const m=elapsed/60,b=m<1?['under-1','أقل من دقيقة']:m<3?['1-3','من 1 إلى 3 دقائق']:m<10?['3-10','من 3 إلى 10 دقائق']:['over-10','أكثر من 10 دقائق'];track('time-'+b[0],'مدة اللعب: '+b[1])}if(win){progress=Math.max(progress,Math.min(3,level+1));best=Math.max(best,score);save();for(const p of players)burst(p.x+17,p.y,'#ffd98a',40)}
+function outcome(win,fromNet=false){if(finished)return;finished=true;state=win?'win':'lose';clearKeys();sfx(win?'win':'lose');track((win?'win-':'lose-')+(level+1),(win?'فاز في المرحلة ':'خسر في المرحلة ')+(level+1));if(win&&level===3)track('finish-game','أكمل اللعبة كلها');{const m=elapsed/60,b=m<1?['under-1','أقل من دقيقة']:m<3?['1-3','من 1 إلى 3 دقائق']:m<10?['3-10','من 3 إلى 10 دقائق']:['over-10','أكثر من 10 دقائق'];track('time-'+b[0],'مدة اللعب: '+b[1])}if(win){triesStats();progress=Math.max(progress,Math.min(3,level+1));best=Math.max(best,score);save();for(const p of players)burst(p.x+17,p.y,'#ffd98a',40)}
 if(mode==='online'&&!fromNet)send({t:'end',win});$('hud').hidden=true;const final=win&&level===3;
-show('<h2>'+(final?'فاطمة وتميم أبطال العالم!':win?'أحسنتم!':'المغامرة مستمرة')+'</h2><p>'+(win?'انتهى '+theme[level].name+'.':'نفدت القلوب، والمحاولة القادمة أقرب.')+'</p><div class="results"><div><b>'+score+'</b>نجوم</div><div><b>'+clock()+'</b>الوقت</div><div><b>'+Math.max(0,life)+'</b>قلوب</div></div><div class="list">'+(!isGuest()?item('next',win&&!final?'العالم التالي':final?'مغامرة جديدة':'حاول مرة أخرى'):'<p>بانتظار فاطمة لبدء المرحلة</p>')+item('exit','القائمة الرئيسية')+'</div>',false);
+show('<h2>'+(final?'فاطمة وتميم أبطال العالم!':win?'أحسنتم!':'المغامرة مستمرة')+'</h2><p>'+(win?'انتهى '+theme[level].name+'.':'نفدت القلوب، والمحاولة القادمة أقرب.')+'</p><div class="results"><div><b>'+score+'</b>نجوم</div><div><b>'+clock()+'</b>الوقت</div><div><b>'+Math.max(0,life)+'</b>قلوب</div></div><div class="list">'+(!isGuest()?item('next',win&&!final?'العالم التالي':final?'مغامرة جديدة':'حاول مرة أخرى'):'<p>بانتظار فاطمة لبدء المرحلة</p>')+item('exit','القائمة الرئيسية')+'</div>'+(win&&canRate()?'<div id="rate"></div>':''),false);if(win&&canRate())askRating();
 $('exit').onclick=()=>menu();if(!isGuest()&&$('next'))$('next').onclick=()=>{const n=win&&!final?level+1:final?0:level;setStage(n,mode,!win||final);if(mode==='online')send({t:'start',level:n,life,score,elapsed})}}
 
 /* ---------- input: keyboard, touch gestures, gamepads ---------- */
@@ -229,7 +238,7 @@ function input(i){const g=pads[mode==='local'?i:0],k=keys[i];return{left:k.left|
 /* ---------- simulation ---------- */
 function burst(x,y,color,n=12){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=1+Math.random()*5.5,l=28+Math.random()*24;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,ttl:l,max:l,color,r:2+Math.random()*3,g:.1,star:Math.random()<.4})}}
 function dust(x,y,n=5){for(let i=0;i<n;i++){const l=16+Math.random()*12;particles.push({x:x+(Math.random()-.5)*22,y:y-2,vx:(Math.random()-.5)*2.4,vy:-Math.random()*1.1,ttl:l,max:l,color:'#ffffff',r:3+Math.random()*4,g:-.01})}}
-function damage(p,fall=false){if(!fall&&(p.inv>0||(p.i===1&&p.power>0)))return;life--;flash=16;shake=calm?0:9;sfx('hurt');burst(p.x+17,p.y+20,'#ff8fab');updateHUD();if(life<=0){outcome(false);return}p.inv=100;if(fall){p.x=aid&&p.safe!==undefined?p.safe:checkpoint+p.i*50;p.auto=false;p.y=400;p.vx=0;p.vy=0}else{p.vy=-8;p.vx=-p.dir*4}}
+function damage(p,fall=false){if(!fall&&(p.inv>0||(p.i===1&&p.power>0)))return;hitStats(p,fall);life--;flash=16;shake=calm?0:9;sfx('hurt');burst(p.x+17,p.y+20,'#ff8fab');updateHUD();if(life<=0){outcome(false);return}p.inv=100;if(fall){p.x=aid&&p.safe!==undefined?p.safe:checkpoint+p.i*50;p.auto=false;p.y=400;p.vx=0;p.vy=0}else{p.vy=-8;p.vx=-p.dir*4}}
 function physics(p,k){p.inv=Math.max(0,p.inv-1);p.cool=Math.max(0,p.cool-1);p.power=Math.max(0,p.power-1);p.squash*=.82;p.coy=p.ground?7:Math.max(0,p.coy-1);p.buf=k.jump&&!p.jumpHeld?7:Math.max(0,p.buf-1);
 if(k.power&&!p.powerHeld&&p.cool===0){p.power=p.i===0?16:100;p.cool=p.i===0?95:230;sfx(p.i===0?'dash':'shield');burst(p.x+17,p.y+25,p.i===0?'#ff99ca':'#78e6df',8)}p.powerHeld=k.power;
 let dx=(k.right?1:0)-(k.left?1:0);if(p.ground)p.auto=false;

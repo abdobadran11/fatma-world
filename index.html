@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#1b1236">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>عالم فاطمة | مغامرات فاطمة وعبدو</title>
-<meta name="description" content="مغامرة منصات أصلية فردية وزوجية لفاطمة وعبدو، تعمل في المتصفح على الهاتف والكمبيوتر.">
+<title>عالم فاطمة | مغامرات فاطمة وتميم</title>
+<meta name="description" content="مغامرة منصات أصلية فردية وزوجية لفاطمة وتميم، تعمل في المتصفح على الهاتف والكمبيوتر.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -76,9 +76,26 @@ textarea{width:100%;height:58px;margin-top:5px;resize:none;direction:ltr;border:
 'use strict';
 // إحصائيات الزوار: اكتب هنا كود موقعك في GoatCounter (الجزء الذي قبل .goatcounter.com) بين علامتي التنصيص.
 const STATS_CODE='fatma-world11';
-let statQueue=[];
-function track(path,title){if(!STATS_CODE)return;const gc=window.goatcounter;if(gc&&gc.count)gc.count({path,title,event:true});else if(statQueue.length<20)statQueue.push([path,title])}
-function initStats(){if(!STATS_CODE)return;const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://'+STATS_CODE+'.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';s.onload=()=>{const q=statQueue;statQueue=[];q.forEach(a=>track(...a))};document.head.appendChild(s)}
+let statQueue=[],statTimer=0;
+// الإرسال على مهل حتى لا يتجاوز حد الخدمة
+function track(path,title){if(!STATS_CODE||statQueue.length>=40)return;statQueue.push([path,title]);if(!statTimer)statTimer=setTimeout(pumpStats,50)}
+function pumpStats(){statTimer=0;const gc=window.goatcounter;if(!statQueue.length)return;if(gc&&gc.count){const [path,title]=statQueue.shift();gc.count({path,title,event:true});if(statQueue.length)statTimer=setTimeout(pumpStats,600)}}
+// معلومات عامة عن الجهاز، تُرسل مرة واحدة في كل زيارة وبدون أي معرّف للاعب
+async function deviceStats(){if(!STATS_CODE||typeof navigator==='undefined')return;try{if(sessionStorage.getItem('fw-device'))return;sessionStorage.setItem('fw-device','1')}catch{}
+const n=navigator,mm=q=>!!(window.matchMedia&&window.matchMedia(q).matches),small=Math.min(screen.width,screen.height),touch=mm('(pointer:coarse)');
+const put=(k,v,t)=>{v=String(v??'').replace(/[^\p{L}\p{N}._ -]/gu,'').trim().slice(0,40);if(v)track(k+'-'+v.replace(/ +/g,'-'),t+': '+v)};
+const type=touch?(small<600?'mobile':'tablet'):'desktop';put('device',type,'نوع الجهاز');
+let h={};try{if(n.userAgentData)h=await n.userAgentData.getHighEntropyValues(['model','platformVersion'])}catch{}
+const ua=n.userAgent,ios=/iPhone|iPad/.exec(ua),av=/Android ([\d.]+)/.exec(ua),iv=/OS (\d+)[_\d]* like Mac/.exec(ua);
+const um=/Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(ua);put('model',h.model||(ios?ios[0]:um&&um[1]!=='K'?um[1]:''),'موديل الجهاز');
+put('os',h.platform==='Android'||av?'Android '+((h.platform==='Android'&&h.platformVersion||av&&av[1]||'').split('.')[0]):iv?'iOS '+iv[1]:h.platform||(/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'other'),'نظام التشغيل');
+put('screen',small+'x'+Math.max(screen.width,screen.height),'مقاس الشاشة');put('density',Math.round((window.devicePixelRatio||1)*10)/10+'x','كثافة الشاشة');
+put('view',window.innerWidth<window.innerHeight?'portrait':'landscape','وضع الشاشة');put('cpu',n.hardwareConcurrency,'أنوية المعالج');if(n.deviceMemory)put('ram',n.deviceMemory+'GB','الذاكرة التقريبية');
+if(n.connection)put('net',n.connection.type&&n.connection.type!=='unknown'?n.connection.type:n.connection.effectiveType,'نوع الاتصال');
+put('lang',n.language,'لغة الجهاز');put('theme',mm('(prefers-color-scheme:dark)')?'dark':'light','مظهر الجهاز')}
+let fpsFrames=0,fpsTime=0,fpsSent=false;
+function fpsStats(ms){if(fpsSent||state!=='play'||ms>500)return;fpsFrames++;fpsTime+=ms;if(fpsTime<8000)return;fpsSent=true;const f=fpsFrames*1000/fpsTime,b=f>=75?'over-75':f>=50?'50-75':f>=30?'30-50':'under-30';track('fps-'+b,'سرعة اللعبة (إطار/ثانية): '+b)}
+function initStats(){if(!STATS_CODE)return;const s=document.createElement('script');s.async=true;s.dataset.goatcounter='https://'+STATS_CODE+'.goatcounter.com/count';s.src='https://gc.zgo.at/count.js';s.onload=()=>{clearTimeout(statTimer);pumpStats()};document.head.appendChild(s)}
 
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),H=540,GROUND=478,TAU=Math.PI*2;
 let W=960,VH=540,top_=0,vw=960,vh=540,scale=1,zoom=1.5,portrait=false;
@@ -145,8 +162,8 @@ function setStage(n,kind,reset=true){level=n;mode=kind;if(reset){life=5;score=0;
 $('title').innerHTML='<small>المرحلة '+(n+1)+'</small>'+theme[n].name;$('title').classList.add('on');titleTime=2.2;$('toast').classList.remove('on');showHint();
 track('reach-'+(n+1),'وصل إلى المرحلة '+(n+1));if(reset)track('play-'+kind,{solo:'بدأ لعب فردي',local:'بدأ لاعبان معاً',online:'بدأ لعب عبر الإنترنت'}[kind])}
 function showHint(){const who=isGuest()?'الدرع':'الاندفاع';let a,b;
-if(isTouch){if(mode==='local'){a='فاطمة: المس السهم للمشي، وانقر للقفز';b='عبدو: المس السهم للمشي، وانقر للقفز'}else{a='المس السهم وثبّت إصبعك للمشي';b='المس هنا للقفز، ومرّر لتفعيل '+who}}
-else if(mode==='local'){a='فاطمة: A و D للحركة، W للقفز، F للاندفاع';b='عبدو: الأسهم للحركة والقفز، Enter للدرع'}
+if(isTouch){if(mode==='local'){a='فاطمة: المس السهم للمشي، وانقر للقفز';b='تميم: المس السهم للمشي، وانقر للقفز'}else{a='المس السهم وثبّت إصبعك للمشي';b='المس هنا للقفز، ومرّر لتفعيل '+who}}
+else if(mode==='local'){a='فاطمة: A و D للحركة، W للقفز، F للاندفاع';b='تميم: الأسهم للحركة والقفز، Enter للدرع'}
 else{a='الأسهم أو A و D للحركة';b='مسافة للقفز، F لتفعيل '+who}
 $('hint').innerHTML='<span>'+a+'</span><span>'+b+'</span>';$('hint').classList.remove('off');hintTime=mode==='local'?8:5.5}
 const heart='<svg viewBox="0 0 24 24" fill="#ff3f7d" stroke="#fff" stroke-width="1.8"><path d="M12 21S2.500 15 2.500 8.500A5.200 5.200 0 0 1 12 5.600a5.200 5.200 0 0 1 9.500 2.900C21.500 15 12 21 12 21z"/></svg>';
@@ -160,7 +177,7 @@ function show(html,deep=true){$('marks').hidden=true;$('panel').innerHTML=html;$
 const p=$('panel');if(p.style){p.style.animation='none';void p.offsetWidth;p.style.animation=''}if(!isTouch){const b=[...document.querySelectorAll('#panel button:not(:disabled)')][0];if(b)b.focus({preventScroll:true})}}
 const item=(id,text,cls='')=>'<button class="item '+cls+'" id="'+id+'">'+text+'</button>';
 function menu(close=true){if(state==='play'||state==='pause')track('quit-'+(level+1),'خرج من المرحلة '+(level+1));if(close)disconnect();state='menu';mode='solo';level=progress;$('hud').hidden=true;buildLevel(progress,2);clearKeys();
-show('<h1>عالم فاطمة</h1><p>أربعة عوالم، نجوم كثيرة، ومغامرة أجمل بصحبة عبدو.</p><div class="list">'+item('solo','العب بمفردك')+item('coop','لاعبان على جهاز واحد')+item('online','لاعبان عبر الإنترنت')+item('levels','اختيار العالم')+'<div class="row">'+item('snd',sound?'الصوت: مفعّل':'الصوت: مغلق','minor')+item('aid',aidText(),'minor')+item('full','ملء الشاشة','minor')+'</div></div><p class="foot">أفضل نتيجة: '+best+'</p>'+(STATS_CODE?'<p class="note">نجمع إحصائيات لعب مجهولة بدون أسماء</p>':''),false);
+show('<h1>عالم فاطمة</h1><p>أربعة عوالم، نجوم كثيرة، ومغامرة أجمل بصحبة تميم.</p><div class="list">'+item('solo','العب بمفردك')+item('coop','لاعبان على جهاز واحد')+item('online','لاعبان عبر الإنترنت')+item('levels','اختيار العالم')+'<div class="row">'+item('snd',sound?'الصوت: مفعّل':'الصوت: مغلق','minor')+item('aid',aidText(),'minor')+item('full','ملء الشاشة','minor')+'</div></div><p class="foot">أفضل نتيجة: '+best+'</p>'+(STATS_CODE?'<p class="note">نجمع إحصائيات عن اللعب ونوع الجهاز وموديله، بدون أسماء</p>':''),false);
 $('solo').onclick=()=>setStage(0,'solo');$('coop').onclick=()=>setStage(0,'local');$('online').onclick=()=>{startLevel=0;onlineMenu()};$('levels').onclick=()=>levelMenu();
 $('snd').onclick=()=>{setSound(!sound);$('snd').textContent=sound?'الصوت: مفعّل':'الصوت: مغلق'};$('aid').onclick=flipAid;$('full').onclick=fullscreen;$('full').hidden=!document.documentElement.requestFullscreen}
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('ملء الشاشة غير متاح على هذا المتصفح')}}
@@ -176,7 +193,7 @@ function leaveOnline(){const stay=()=>{$('overlay').hidden=true;$('marks').hidde
 function save(){try{localStorage.setItem('fw-unlocked',progress);localStorage.setItem('fw-best',best)}catch{}}
 function outcome(win,fromNet=false){if(finished)return;finished=true;state=win?'win':'lose';clearKeys();sfx(win?'win':'lose');track((win?'win-':'lose-')+(level+1),(win?'فاز في المرحلة ':'خسر في المرحلة ')+(level+1));if(win&&level===3)track('finish-game','أكمل اللعبة كلها');{const m=elapsed/60,b=m<1?['under-1','أقل من دقيقة']:m<3?['1-3','من 1 إلى 3 دقائق']:m<10?['3-10','من 3 إلى 10 دقائق']:['over-10','أكثر من 10 دقائق'];track('time-'+b[0],'مدة اللعب: '+b[1])}if(win){progress=Math.max(progress,Math.min(3,level+1));best=Math.max(best,score);save();for(const p of players)burst(p.x+17,p.y,'#ffd98a',40)}
 if(mode==='online'&&!fromNet)send({t:'end',win});$('hud').hidden=true;const final=win&&level===3;
-show('<h2>'+(final?'فاطمة وعبدو أبطال العالم!':win?'أحسنتم!':'المغامرة مستمرة')+'</h2><p>'+(win?'انتهى '+theme[level].name+'.':'نفدت القلوب، والمحاولة القادمة أقرب.')+'</p><div class="results"><div><b>'+score+'</b>نجوم</div><div><b>'+clock()+'</b>الوقت</div><div><b>'+Math.max(0,life)+'</b>قلوب</div></div><div class="list">'+(!isGuest()?item('next',win&&!final?'العالم التالي':final?'مغامرة جديدة':'حاول مرة أخرى'):'<p>بانتظار فاطمة لبدء المرحلة</p>')+item('exit','القائمة الرئيسية')+'</div>',false);
+show('<h2>'+(final?'فاطمة وتميم أبطال العالم!':win?'أحسنتم!':'المغامرة مستمرة')+'</h2><p>'+(win?'انتهى '+theme[level].name+'.':'نفدت القلوب، والمحاولة القادمة أقرب.')+'</p><div class="results"><div><b>'+score+'</b>نجوم</div><div><b>'+clock()+'</b>الوقت</div><div><b>'+Math.max(0,life)+'</b>قلوب</div></div><div class="list">'+(!isGuest()?item('next',win&&!final?'العالم التالي':final?'مغامرة جديدة':'حاول مرة أخرى'):'<p>بانتظار فاطمة لبدء المرحلة</p>')+item('exit','القائمة الرئيسية')+'</div>',false);
 $('exit').onclick=()=>menu();if(!isGuest()&&$('next'))$('next').onclick=()=>{const n=win&&!final?level+1:final?0:level;setStage(n,mode,!win||final);if(mode==='online')send({t:'start',level:n,life,score,elapsed})}}
 
 /* ---------- input: keyboard, touch gestures, gamepads ---------- */
@@ -324,7 +341,7 @@ ctx.strokeStyle='#a14a56';ctx.lineWidth=1.600;ctx.beginPath();if(air)ctx.ellipse
 ctx.fillStyle=hair;ctx.beginPath();if(F){ctx.moveTo(-13,18);ctx.bezierCurveTo(-21,2,-13,-9,1,-8.500);ctx.bezierCurveTo(12,-8,16,0,14.500,7);ctx.quadraticCurveTo(8,3,5,-1.500);ctx.quadraticCurveTo(-1,5,-9,6);ctx.quadraticCurveTo(-11,12,-9,18);ctx.closePath();ctx.fill();ell(-3,-4,6,2,hairL,-.3);star(-9,-1,6.500,'#fff');star(-9,-1,5,'#ffd66f')}
 else{ctx.moveTo(-14,12);ctx.bezierCurveTo(-19,-2,-10,-10,0,-9);ctx.lineTo(4,-12);ctx.lineTo(7,-8);ctx.bezierCurveTo(14,-7,16,-1,14,5);ctx.lineTo(9,1);ctx.lineTo(6,3.500);ctx.lineTo(1,-.5);ctx.lineTo(-3,3.500);ctx.lineTo(-8,3);ctx.quadraticCurveTo(-10,8,-10,13);ctx.closePath();ctx.fill();ell(-3,-5,6,2,hairL,-.3);ell(-11,11,2.600,3.200,skin)}
 ctx.restore();
-if(players.length===2&&state==='play'){ctx.font='700 13px '+"'Baloo Bhaijaan 2',Tahoma,Arial";ctx.textAlign='center';ctx.lineWidth=3.500;ctx.lineJoin='round';ctx.strokeStyle='rgba(27,18,54,.75)';const n=F?'فاطمة':'عبدو';ctx.strokeText(n,x,py-19);ctx.fillStyle='#fff';ctx.fillText(n,x,py-19)}}
+if(players.length===2&&state==='play'){ctx.font='700 13px '+"'Baloo Bhaijaan 2',Tahoma,Arial";ctx.textAlign='center';ctx.lineWidth=3.500;ctx.lineJoin='round';ctx.strokeStyle='rgba(27,18,54,.75)';const n=F?'فاطمة':'تميم';ctx.strokeText(n,x,py-19);ctx.fillStyle='#fff';ctx.fillText(n,x,py-19)}}
 function draw(){const d=layout(),t=theme[level]||theme[0],l=layouts[level]||layouts[0];if(!Number.isFinite(cam))cam=0;const jx=shake>0?(Math.random()-.5)*shake:0,jy=shake>0?(Math.random()-.5)*shake:0;ctx.setTransform(scale*d,0,0,scale*d,jx*d,(-top_*scale+jy)*d);
 backdrop(t);drawGoal(l);for(const s of solids)if(!s.ground)drawPlatform(t,s);for(const s of solids)if(s.ground)drawGround(t,s,l.length);drawGate();
 for(const g of gems){const x=g.x-cam;if(g.taken||x<-25||x>W+25)continue;const y=g.y+Math.sin(tick*.05+g.x*.02)*4,s=.35+.65*Math.abs(Math.cos(tick*.035+g.x*.013));glow(x,y,22,'#fff1a8',.55);star(x,y+1.500,12.500,'#d98532',0,s);star(x,y,11,'#ffdc7a',0,s);star(x,y-1.500,5.500,'#fff6d0',0,s)}
@@ -337,7 +354,7 @@ if(wipe>0){const p=players[isGuest()?1:0],R=Math.hypot(W,VH)*Math.pow(1-wipe,2);
 let prev=performance.now(),acc=0;
 function fx(){for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.ttl--}particles=particles.filter(p=>p.ttl>0);flash=Math.max(0,flash-1);shake=shake>.4?shake*.86:0;wipe=Math.max(0,wipe-1/48);
 if(toastTime>0&&(toastTime-=1/60)<=0)$('toast').classList.remove('on');if(titleTime>0&&(titleTime-=1/60)<=0)$('title').classList.remove('on');if(hintTime>0&&state==='play'&&(hintTime-=1/60)<=0)$('hint').classList.add('off')}
-function frame(now){const delta=Math.min(100,now-prev);prev=now;acc+=delta;while(acc>=1000/60){step();fx();acc-=1000/60}draw();music();if(isGuest()&&state==='play'&&now-lastSend>33){send({t:'input',input:input(1)});lastSend=now}requestAnimationFrame(frame)}
+function frame(now){const delta=Math.min(100,now-prev);fpsStats(now-prev);prev=now;acc+=delta;while(acc>=1000/60){step();fx();acc-=1000/60}draw();music();if(isGuest()&&state==='play'&&now-lastSend>33){send({t:'input',input:input(1)});lastSend=now}requestAnimationFrame(frame)}
 
 /* ---------- online: direct WebRTC, the host runs the simulation ---------- */
 function send(obj){if(channel&&channel.readyState==='open'){try{channel.send(JSON.stringify(obj))}catch{}}}
@@ -356,18 +373,18 @@ if(d.t==='end')outcome(d.win===true,true)}}
 function makePC(){if(pc)pc.close();pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});pc.onconnectionstatechange=()=>{if(!pc)return;const s=pc.connectionState;if(['failed','disconnected'].includes(s)&&$('netStatus'))$('netStatus').textContent='تعذر الاتصال المباشر. جرّبا شبكة Wi-Fi واحدة.';if(s==='failed'&&mode==='online'&&state!=='menu'){menu();notice('انقطع الاتصال باللاعب الآخر')}};pc.ondatachannel=e=>bindChannel(e.channel);return pc}
 function gather(p){return new Promise(resolve=>{const check=()=>{if(p.iceGatheringState==='complete')end()},end=()=>{p.removeEventListener('icegatheringstatechange',check);resolve()};p.addEventListener('icegatheringstatechange',check);check();setTimeout(end,6500)})}
 const encode=d=>btoa(JSON.stringify(d)),decode=s=>{s=s.trim();const i=s.indexOf('#join=');if(i>=0)s=decodeURIComponent(s.slice(i+6).split(/\s/)[0]);return JSON.parse(atob(s))};
-function onlineMenu(){disconnect();state='network';show('<h2>العبا عن بُعد</h2><p>فاطمة ترسل رابط الدعوة، وعبدو يفتحه ويرسل لها رمز الرد. '+theme[startLevel].name+' بانتظاركما.</p><div class="list">'+item('hostNet','أنا فاطمة، أرسل دعوة')+item('joinNet','أنا عبدو، معي دعوة')+item('back','رجوع','minor')+'</div>');$('hostNet').onclick=()=>netScreen('host');$('joinNet').onclick=()=>netScreen('guest');$('back').onclick=()=>menu()}
-async function shareCode(role){const v=$('outgoing').value,st=$('netStatus');if(!v)return;if(isTouch&&navigator.share){try{await navigator.share({text:v});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(v);st.textContent=role==='host'?'تم نسخ الرابط، أرسله إلى عبدو':'تم نسخ الرمز، أرسله إلى فاطمة'}catch{$('outgoing').select();st.textContent='حدد النص وانسخه يدوياً'}}
+function onlineMenu(){disconnect();state='network';show('<h2>العبا عن بُعد</h2><p>فاطمة ترسل رابط الدعوة، وتميم يفتحه ويرسل لها رمز الرد. '+theme[startLevel].name+' بانتظاركما.</p><div class="list">'+item('hostNet','أنا فاطمة، أرسل دعوة')+item('joinNet','أنا تميم، معي دعوة')+item('back','رجوع','minor')+'</div>');$('hostNet').onclick=()=>netScreen('host');$('joinNet').onclick=()=>netScreen('guest');$('back').onclick=()=>menu()}
+async function shareCode(role){const v=$('outgoing').value,st=$('netStatus');if(!v)return;if(isTouch&&navigator.share){try{await navigator.share({text:v});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(v);st.textContent=role==='host'?'تم نسخ الرابط، أرسله إلى تميم':'تم نسخ الرمز، أرسله إلى فاطمة'}catch{$('outgoing').select();st.textContent='حدد النص وانسخه يدوياً'}}
 function netScreen(role,invite=''){disconnect();netRole=role;state='network';const host=role==='host';
-const out='<label for="outgoing">'+(host?'١. أرسل هذا الرابط إلى عبدو':'٢. أرسل رمز الرد إلى فاطمة')+'</label><textarea id="outgoing" readonly></textarea>'+item('copy',host?'مشاركة الدعوة':'مشاركة الرد'),inn='<label for="incoming">'+(host?'٢. الصق رمز الرد من عبدو':'١. الصق رابط الدعوة')+'</label><textarea id="incoming" spellcheck="false" autocomplete="off"></textarea>'+item('connect',host?'ابدأ المغامرة':'إنشاء رمز الرد');
-show('<h2>'+(host?'دعوة عبدو':'الانضمام إلى فاطمة')+'</h2>'+(host?out+inn:inn+out)+'<div id="netStatus" aria-live="polite"></div>'+item('back','رجوع','minor'));
+const out='<label for="outgoing">'+(host?'١. أرسل هذا الرابط إلى تميم':'٢. أرسل رمز الرد إلى فاطمة')+'</label><textarea id="outgoing" readonly></textarea>'+item('copy',host?'مشاركة الدعوة':'مشاركة الرد'),inn='<label for="incoming">'+(host?'٢. الصق رمز الرد من تميم':'١. الصق رابط الدعوة')+'</label><textarea id="incoming" spellcheck="false" autocomplete="off"></textarea>'+item('connect',host?'ابدأ المغامرة':'إنشاء رمز الرد');
+show('<h2>'+(host?'دعوة تميم':'الانضمام إلى فاطمة')+'</h2>'+(host?out+inn:inn+out)+'<div id="netStatus" aria-live="polite"></div>'+item('back','رجوع','minor'));
 $('back').onclick=onlineMenu;$('copy').onclick=()=>shareCode(role);
 $('connect').onclick=async()=>{const status=$('netStatus');try{const d=decode($('incoming').value);if(!host){if(d.type!=='offer')throw Error('invalid');status.textContent='جارٍ إنشاء الرد…';$('connect').disabled=true;const p=makePC();await p.setRemoteDescription(d);await p.setLocalDescription(await p.createAnswer());await gather(p);if(pc!==p||!$('outgoing'))return;$('outgoing').value=encode(p.localDescription);status.textContent='أرسل رمز الرد إلى فاطمة واترك هذه الصفحة مفتوحة'}else{if(d.type!=='answer'||!pc)throw Error('invalid');await pc.setRemoteDescription(d);status.textContent='جارٍ الاتصال…'}}catch{if($('netStatus'))$('netStatus').textContent='الرمز غير صالح. انسخه كاملاً وحاول مرة أخرى.';if($('connect'))$('connect').disabled=false}};
 if(host){(async()=>{try{$('connect').disabled=true;$('netStatus').textContent='جارٍ إعداد الدعوة…';const p=makePC();bindChannel(p.createDataChannel('fatma-world'));await p.setLocalDescription(await p.createOffer());await gather(p);if(pc!==p||!$('outgoing'))return;$('outgoing').value=location.href.split('#')[0]+'#join='+encodeURIComponent(encode(p.localDescription));$('connect').disabled=false;$('netStatus').textContent='الدعوة جاهزة. اترك هذه الصفحة مفتوحة.'}catch{if($('netStatus'))$('netStatus').textContent='الاتصال المباشر غير متاح على هذا المتصفح'}})()}
 else if(invite){$('incoming').value=invite;$('connect').onclick()}}
 function openInvite(){if(typeof location==='undefined'||!location.hash||!location.hash.startsWith('#join='))return;const v=location.hash;history.replaceState(null,'',location.pathname+location.search);netScreen('guest',v)}
 window.addEventListener('hashchange',openInvite);
-if(isTouch)document.body.classList.add('touch');menu();requestAnimationFrame(frame);initStats();openInvite();
+if(isTouch)document.body.classList.add('touch');menu();requestAnimationFrame(frame);initStats();deviceStats();openInvite();
 </script>
 </body>
 </html>

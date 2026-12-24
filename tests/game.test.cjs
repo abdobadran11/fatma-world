@@ -4,7 +4,7 @@ const elements=new Map(),buttons=[];
 const drawing=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get(o,k){return o[k]??(()=>{})}});
 function el(id){if(!elements.has(id))elements.set(id,{id,hidden:false,style:{},dataset:{},classList:{add(){},remove(){}},addEventListener(){},getContext:()=>drawing,matches(){return false},select(){},setPointerCapture(){}});return elements.get(id)}
 const store=new Map();
-const context=vm.createContext({document:{getElementById:el,querySelectorAll:()=>buttons,documentElement:{}},window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,String(v))},performance:{now:()=>0},requestAnimationFrame(){},setTimeout,clearTimeout,console,Math,JSON,atob,btoa});
+const context=vm.createContext({document:{getElementById:el,querySelectorAll:()=>buttons,documentElement:{},head:{appendChild(){}},createElement:()=>({dataset:{}})},window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,String(v))},performance:{now:()=>0},requestAnimationFrame(){},setTimeout,clearTimeout,console,Math,JSON,atob,btoa});
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');vm.runInContext(html.split('<script>')[1].split('</script>')[0],context);
 const run=s=>vm.runInContext(s,context);return{run,el,store};
 }
